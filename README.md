@@ -6,7 +6,7 @@ A library for patching memory
 ### Using the Process class
 
 **Initializing / attaching to a process:**
-```
+```c++
 using namespace MemBox;
 
 // Attach to a process using either an procid or processname
@@ -22,7 +22,7 @@ if (!proc)
 ```
 
 **Getting the module base address:**
-```
+```c++
 std::expected<Process, MemboxException> proc = Process::Attach(PROCESS_ALL_ACCESS, 14567);
 Process &process = proc.value();
 
@@ -33,7 +33,7 @@ const uintptr_t modAddr = process.GetModuleBaseAddress(L"Example.dll");
 ### Using the ProcessMemory class
 
 **Reading from memory:**
-```
+```c++
 // Init class
 ProcessMemory memory(process);
 
@@ -49,7 +49,7 @@ else
 ```
 
 Or if you also want to retrieve the number of bytes read:
-```
+```c++
 int outVal;
 if (auto result = memory.Read(modAddr + 0x2DB, outVal); result)
 {
@@ -59,7 +59,7 @@ if (auto result = memory.Read(modAddr + 0x2DB, outVal); result)
 ```
 
 Alternatively read to a buffer:
-```
+```c++
 std::array<char, 16> buffer;
 if (auto result = memory.Read(modAddr + 0x123456, buffer.data(), buffer.size()); result)
 {
@@ -69,7 +69,7 @@ if (auto result = memory.Read(modAddr + 0x123456, buffer.data(), buffer.size());
 ```
 
 **Writing to a memory address:**
-```
+```c++
 ProcessMemory memory(process);
 
 double value = 4.2;
@@ -80,7 +80,7 @@ if (auto result = memory.Write(modAddr + 0x1234, value); !result)
 }
 ```
 Alternatively write from a buffer:
-```
+```c++
 std::array<char, 4> arr = { 0x16, 0x90, 0x90, 0xF0 };
 if (auto result = memory.Write(modAddr + 0x1234, arr.data(), arr.size()); !result)
 {
@@ -90,7 +90,7 @@ if (auto result = memory.Write(modAddr + 0x1234, arr.data(), arr.size()); !resul
 ```
 
 It is also possible to write a NOP instruction using:
-```
+```c++
 ProcessMemory memory(process);
 
 const size_t nopSize = 10;
@@ -98,7 +98,7 @@ memory.WriteNOPInstruction(modAddr + 0x1234, nopSize);
 ```
 
 **Finding a dynamic address:**
-```
+```c++
 ProcessMemory memory(process);
 
 std::vector<uint> offsets = { 0x158, 0x3A8 };

@@ -1,7 +1,7 @@
 #pragma once
 #include <stdexcept>
 
-namespace MemBox
+namespace MemBox::Exceptions
 {
 	class MemBoxException : public std::exception
 	{

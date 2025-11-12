@@ -1,8 +1,8 @@
 #include "pch.h"
 #include "proc.hpp"
-#include "exceptions/process_exceptions.hpp"
 #include "utils/stringutils.hpp"
 #include <stdexcept>
+#include <type_traits>
 #ifdef _WIN32
 #include <TlHelp32.h>
 #elif __linux__
@@ -16,15 +16,55 @@ namespace MemBox
 {
 	using std::wstring;
 
-    Process Process::Attach(ulong desiredAccess, ulong procId)
+#ifdef _WIN32
+	std::expected<Process, Exceptions::MemBoxException> Process::Attach(ulong desiredAccess, ulong procId)
 	{
-		return Process(desiredAccess, procId);
+		try
+		{
+			return Process(desiredAccess, procId);
+		}
+		catch (Exceptions::MemBoxException ex)
+		{
+			return std::unexpected(ex);
+		}
 	}
 
-	Process Process::Attach(ulong desiredAccess, const std::wstring& procName)
+	std::expected<Process, Exceptions::MemBoxException> Process::Attach(ulong desiredAccess, const PlatformString& procName)
 	{
-		return Process(desiredAccess, procName);
+		try
+		{
+			return Process(desiredAccess, procName);
+		}
+		catch (Exceptions::MemBoxException ex)
+		{
+			return std::unexpected(ex);
+		}
 	}
+#else
+	std::expected<Process, Exceptions::MemBoxException> Attach(ulong procId)
+	{
+		try
+		{
+			return Process(desiredAccess, procId);
+		}
+		catch (Exceptions::MemBoxException ex)
+		{
+			return std::unexpected(ex);
+		}
+	}
+
+	std::expected<Process, Exceptions::MemBoxException> Attach(const PlatformString& procName)
+	{
+		try
+		{
+			return Process(desiredAccess, procName);
+		}
+		catch (Exceptions::MemBoxException ex)
+		{
+			return std::unexpected(ex);
+		}
+	}
+#endif
 
 	Process::Process(ulong desiredAccess, ulong procId)
 	{
@@ -33,15 +73,19 @@ namespace MemBox
 		AttachProcess(desiredAccess);
 	}
 
-	Process::Process(ulong desiredAccess, const wstring& procName)
+	Process::Process(ulong desiredAccess, const PlatformString& procName)
 	{
 		this->procId = GetProcId(procName);
 
-		if (procId == 0)
+		if (this->procId == 0)
 		{
-			throw ProcessNotFoundException(StringUtils::WideToUTF8(procName));
+#ifdef _WIN32
+			throw Exceptions::ProcessNotFoundException(StringUtils::WideToUTF8(procName));
+#else
+			throw Exceptions::ProcessNotFoundException(procName);
+#endif
 		}
-
+		
 		AttachProcess(desiredAccess);
 	}
 
@@ -60,19 +104,19 @@ namespace MemBox
 		if (handle == NULL)
 		{
 			ulong err = GetLastError();
-			throw ProcessAttachException(std::to_string(procId), std::to_string(err));
+			throw Exceptions::ProcessAttachException(std::to_string(procId), std::to_string(err));
 		}
-#elif __linux__
+#else
 		// No need to attach on linux for reading/writing memory with process_vm_readv/writev
 #endif
 	}
 
-	uintptr_t Process::GetModuleBaseAddress(const wstring& modName) const
+	uintptr_t Process::GetModuleBaseAddress(const PlatformString& modName) const
 	{
 		uintptr_t modBaseAddr = 0;
 
 #ifdef _WIN32
-		
+
 		HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, procId);
 		if (hSnap != INVALID_HANDLE_VALUE)
 		{
@@ -91,16 +135,15 @@ namespace MemBox
 			}
 		}
 		CloseHandle(hSnap);
-#elif __linux__
+
+#else
+
 		std::string mapsPath = "/proc/" + std::to_string(procId) + "/maps";
 		std::ifstream mapsFile(mapsPath);
 
 		if (!mapsFile.is_open()) {
 			return 0;
 		}
-
-		// Convert wide string to narrow for comparison
-		std::string narrowModName(modName.begin(), modName.end());
 
 		std::string line;
 		while (std::getline(mapsFile, line)) {
@@ -121,7 +164,7 @@ namespace MemBox
 			std::string moduleName = (pos != std::string::npos) ?
 				pathname.substr(pos + 1) : pathname;
 
-			if (moduleName == narrowModName) {
+			if (moduleName == modName) {
 				// Parse the base address from address range (format: start-end)
 				pos = addrRange.find('-');
 				if (pos != std::string::npos) {
@@ -132,14 +175,16 @@ namespace MemBox
 			}
 		}
 #endif
+
 		return modBaseAddr;
 	}
 
-	ulong Process::GetProcId(const wstring& procName)
+	ulong Process::GetProcId(const PlatformString& procName)
 	{
 		ulong procID = 0;
 
 #ifdef _WIN32
+
 		HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
 		if (hSnap != INVALID_HANDLE_VALUE)
 		{
@@ -159,7 +204,9 @@ namespace MemBox
 			}
 		}
 		CloseHandle(hSnap);
-#elif __linux__
+
+#else
+
 		DIR* dir = opendir("/proc");
 		if (!dir) return 0;
 
@@ -190,6 +237,7 @@ namespace MemBox
 			}
 		}
 		closedir(dir);
+
 #endif
 
 		return procID;

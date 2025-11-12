@@ -14,7 +14,7 @@ namespace MemBox
 		}
 		
 		return bytesRead;
-#elif __linux__
+#else
 		// Linux implementation todo
 
 		struct iovec local { .iov_base = source, .iov_len = size };
@@ -32,7 +32,7 @@ namespace MemBox
 #endif
 	}
 
-	int ProcessMemory::Write(uintptr_t address, const void* source, size_t size)
+	std::expected<void, int> ProcessMemory::Write(uintptr_t address, const void* source, size_t size)
 	{
 #ifdef _WIN32
 		SIZE_T bytesWritten = 0;
@@ -51,9 +51,9 @@ namespace MemBox
 
 		if (!success || bytesWritten != size)
 		{
-			return static_cast<int>(GetLastError());
+			return std::unexpected(static_cast<int>(GetLastError()));
 		}
-#elif __linux__
+#else
 		// Linux implementation todo
 		struct iovec local 
 		{
@@ -70,11 +70,9 @@ namespace MemBox
 		if (nwritten != static_cast<ssize_t>(size))
 			return errno;
 #endif
-
-		return 0;
 	}
 
-	int ProcessMemory::WriteNOPInstruction(uintptr_t address, size_t size)
+	std::expected<void, int> ProcessMemory::WriteNOPInstruction(uintptr_t address, size_t size)
 	{
 		std::vector<std::uint8_t> nopArray(size, 0x90); // 0x90 = no operation instruction
 		return Write(address, nopArray.data(), nopArray.size());

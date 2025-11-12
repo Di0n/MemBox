@@ -2,7 +2,7 @@
 #include <iostream>
 #include "exception.hpp"
 
-namespace MemBox
+namespace MemBox::Exceptions
 {
 	class ProcessAttachException : public MemBoxException
 	{

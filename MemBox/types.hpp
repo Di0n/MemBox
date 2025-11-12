@@ -1,6 +1,13 @@
 #pragma once
+#include <string>
 namespace MemBox
 {
-	typedef unsigned long ulong;
-	typedef unsigned int uint;
+	using ulong = unsigned long;
+	using uint = unsigned int;
+
+#ifdef _WIN32
+	using PlatformString = std::wstring;
+#else
+	using PlatformString = std::string;
+#endif
 }
